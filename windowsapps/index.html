@@ -319,6 +319,21 @@
             supabaseClient = window.supabase.createClient(SUPABASE_PROJECT_URL, SUPABASE_ANON_PUBLIC_KEY);
 
             try {
+                const urlParams = new URLSearchParams(window.location.search);
+                const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+                const oauthError = urlParams.get('error_description') || hashParams.get('error_description')
+                    || urlParams.get('error') || hashParams.get('error');
+                if (oauthError) {
+                    throw new Error("OAuth error: " + oauthError);
+                }
+
+                const authCode = urlParams.get('code');
+                if (authCode) {
+                    const { error: exchangeError } = await supabaseClient.auth.exchangeCodeForSession(authCode);
+                    if (exchangeError) throw exchangeError;
+                    history.replaceState(null, document.title, window.location.pathname);
+                }
+
                 const { data, error: sessionError } = await supabaseClient.auth.getSession();
                 if (sessionError) throw sessionError;
 
