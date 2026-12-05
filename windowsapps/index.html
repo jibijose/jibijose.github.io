@@ -406,17 +406,25 @@
                 let renderedCount = 0;
 
                 for (const appName of allowedAppList) {
-                    const { data: files } = await supabaseClient.storage
+                    const { data: files, error: listError } = await supabaseClient.storage
                         .from(STORAGE_BUCKET)
                         .list(appName, { limit: 1, sortBy: { column: 'created_at', order: 'desc' } });
+
+                    if (listError) {
+                        throw new Error(`Storage list error for ${appName}: ${listError.message}`);
+                    }
 
                     if (files && files.length > 0) {
                         const file = files[0];
                         const fullPath = `${appName}/${file.name}`;
 
-                        const { data: signData } = await supabaseClient.storage
+                        const { data: signData, error: signError } = await supabaseClient.storage
                             .from(STORAGE_BUCKET)
                             .createSignedUrl(fullPath, 3600);
+
+                        if (signError) {
+                            throw new Error(`Signed URL error for ${fullPath}: ${signError.message}`);
+                        }
 
                         if (signData?.signedUrl) {
                             const sizeMb = file.metadata?.size ? (file.metadata.size / (1024 * 1024)).toFixed(1) : '?';
