@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Windows App Release Portal</title>
+
+    <script>
+        window.onerror = function (msg, url, line) {
+            setTimeout(function () {
+                var el = document.getElementById('main-content');
+                if (el) {
+                    el.innerHTML = '<div class="card" style="margin: 2rem auto; text-align: left;"><p style="color:#f87171;font-size:0.9rem;word-break:break-all;"><strong>JavaScript Error (line ' + line + '):</strong><br>' + msg + '</p><button class="btn-download" style="margin-top:1rem;width:100%;" onclick="location.reload()">Reload</button></div>';
+                }
+            }, 100);
+            return false;
+        };
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card-bg: #1e293b;
+            --card-border: #334155;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-hover: #0ea5e9;
+            --success: #34d399;
+            --danger: #f87171;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        header {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--card-border);
+            padding: 1rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            font-weight: 700;
+            font-size: 1.15rem;
+            color: var(--text-main);
+        }
+
+        .brand svg {
+            fill: var(--accent);
+        }
+
+        .user-profile {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            font-size: 0.9rem;
+            color: var(--text-muted);
+        }
+
+        .btn-signout {
+            background: transparent;
+            border: 1px solid var(--card-border);
+            color: var(--text-muted);
+            padding: 0.4rem 0.8rem;
+            border-radius: 0.375rem;
+            font-size: 0.8rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-signout:hover {
+            background: rgba(248, 113, 113, 0.15);
+            color: var(--danger);
+            border-color: var(--danger);
+        }
+
+        main {
+            flex: 1;
+            max-width: 900px;
+            width: 100%;
+            margin: 2rem auto;
+            padding: 0 1.5rem;
+        }
+
+        .auth-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 60vh;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 1rem;
+            padding: 2.5rem;
+            max-width: 440px;
+            width: 100%;
+            text-align: center;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            font-size: 1.75rem;
+            font-weight: 700;
+            margin-bottom: 0.75rem;
+        }
+
+        .subtitle {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+            line-height: 1.5;
+            margin-bottom: 2rem;
+        }
+
+        .btn-google {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.75rem;
+            width: 100%;
+            background: #ffffff;
+            color: #0f172a;
+            border: none;
+            padding: 0.8rem 1.25rem;
+            border-radius: 0.5rem;
+            font-size: 0.95rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.15s, background 0.15s;
+        }
+
+        .btn-google:hover {
+            background: #f1f5f9;
+            transform: translateY(-1px);
+        }
+
+        .apps-header {
+            margin-bottom: 1.5rem;
+        }
+
+        .apps-header h2 {
+            font-size: 1.4rem;
+            font-weight: 700;
+        }
+
+        .apps-header p {
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            margin-top: 0.25rem;
+        }
+
+        .apps-list {
+            display: grid;
+            gap: 1rem;
+        }
+
+        .app-item {
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 0.85rem;
+            padding: 1.25rem 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .app-details {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .app-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 0.75rem;
+            background: rgba(56, 189, 248, 0.12);
+            color: var(--accent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .app-name {
+            font-weight: 600;
+            font-size: 1.05rem;
+        }
+
+        .app-meta {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-top: 0.25rem;
+            display: flex;
+            gap: 0.75rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .meta-tag {
+            background: #0f172a;
+            padding: 0.15rem 0.5rem;
+            border-radius: 0.25rem;
+            border: 1px solid #334155;
+        }
+
+        .btn-download {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            background: var(--accent);
+            color: #0f172a;
+            text-decoration: none;
+            border: none;
+            padding: 0.65rem 1.15rem;
+            border-radius: 0.5rem;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: background 0.15s;
+        }
+
+        .btn-download:hover {
+            background: var(--accent-hover);
+        }
+
+        .loader {
+            width: 32px;
+            height: 32px;
+            border: 3px solid rgba(255, 255, 255, 0.1);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s infinite linear;
+            margin: 3rem auto;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 4rem 1rem;
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="brand">
+            <svg width="24" height="24" viewBox="0 0 24 24">
+                <path
+                    d="M3 5.5L10.5 4.4V11.5H3V5.5ZM11.5 4.25L21 2.85V11.5H11.5V4.25ZM3 12.5H10.5V19.6L3 18.5V12.5ZM11.5 12.5H21V21.15L11.5 19.75V12.5Z" />
+            </svg>
+            <span>Windows App Releases</span>
+        </div>
+        <div class="user-profile" id="user-profile" style="display: none;">
+            <span id="user-email"></span>
+            <button class="btn-signout" onclick="handleSignOut()">Sign out</button>
+        </div>
+    </header>
+
+    <main id="main-content">
+        <div class="loader" id="page-loader"></div>
+    </main>
+
+    <script>
+        const SUPABASE_PROJECT_URL = "https://tubbamcrvqkloxfobynd.supabase.co";
+        const SUPABASE_ANON_PUBLIC_KEY = "260729080969-hgvmcu6mlfm1a9nc772rjrc1pvb945jo.apps.googleusercontent.com";
+        const STORAGE_BUCKET = "windowsapps";
+
+        let supabaseClient = null;
+
+        async function initApp() {
+            const mainContent = document.getElementById('main-content');
+            const userProfile = document.getElementById('user-profile');
+            const userEmailSpan = document.getElementById('user-email');
+
+            if (!window.supabase) {
+                throw new Error("Supabase SDK failed to load from CDN. Please check your internet connection.");
+            }
+
+            supabaseClient = window.supabase.createClient(SUPABASE_PROJECT_URL, SUPABASE_ANON_PUBLIC_KEY);
+
+            try {
+                const { data, error: sessionError } = await supabaseClient.auth.getSession();
+                if (sessionError) throw sessionError;
+
+                const session = data?.session;
+
+                if (!session) {
+                    userProfile.style.display = 'none';
+                    mainContent.innerHTML = `
+            <div class="auth-container">
+              <div class="card">
+                <h1>Windows App Releases</h1>
+                <p class="subtitle">Sign in with your authorized Google account to view and download Windows installers.</p>
+                <button class="btn-google" id="login-btn">
+                  <svg width="20" height="20" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844c-.209 1.125-.843 2.078-1.796 2.717v2.258h2.908c1.702-1.567 2.684-3.874 2.684-6.616z"/><path fill="#34A853" d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.258c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.964 10.707c-.18-.54-.282-1.117-.282-1.707s.102-1.167.282-1.707V4.961H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.039l3.007-2.332z"/><path fill="#EA4335" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.961L3.964 7.293C4.672 5.166 6.656 3.58 9 3.58z"/></svg>
+                  <span>Sign in with Google</span>
+                </button>
+              </div>
+            </div>
+          `;
+
+                    document.getElementById('login-btn').addEventListener('click', async () => {
+                        const cleanUrl = window.location.origin + window.location.pathname;
+                        const { error } = await supabaseClient.auth.signInWithOAuth({
+                            provider: 'google',
+                            options: { redirectTo: cleanUrl }
+                        });
+                        if (error) alert("Sign-in error: " + error.message);
+                    });
+                    return;
+                }
+
+                if (window.location.hash.includes('access_token')) {
+                    history.replaceState(null, document.title, window.location.pathname);
+                }
+
+                const userEmail = session.user.email;
+                userEmailSpan.innerText = userEmail;
+                userProfile.style.display = 'flex';
+
+                mainContent.innerHTML = `
+          <div class="apps-header">
+            <h2>Available Windows Downloads</h2>
+            <p>Authenticated as ${userEmail}</p>
+          </div>
+          <div class="loader" id="fetching-loader"></div>
+          <div class="apps-list" id="apps-list" style="display: none;"></div>
+        `;
+
+                const { data: userApps, error: rpcError } = await supabaseClient.rpc('get_my_windows_apps');
+
+                if (rpcError) {
+                    throw new Error("Failed to load permissions: " + rpcError.message);
+                }
+
+                const allowedAppList = (userApps || []).map(row => row.app_name);
+
+                if (allowedAppList.length === 0) {
+                    mainContent.innerHTML += `
+            <div class="empty-state">
+              <svg width="48" height="48" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m0 0v2m0-2h2m-2 0H8m13 0a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              <h3 style="margin-top:1rem;color:var(--text-main);">No Apps Assigned</h3>
+              <p style="margin-top:0.5rem;color:var(--text-muted);">Your account (${userEmail}) has not been granted access to any Windows releases yet.</p>
+            </div>
+          `;
+                    document.getElementById('fetching-loader').style.display = 'none';
+                    return;
+                }
+
+                const appsContainer = document.getElementById('apps-list');
+                let renderedCount = 0;
+
+                for (const appName of allowedAppList) {
+                    const { data: files } = await supabaseClient.storage
+                        .from(STORAGE_BUCKET)
+                        .list(appName, { limit: 1, sortBy: { column: 'created_at', order: 'desc' } });
+
+                    if (files && files.length > 0) {
+                        const file = files[0];
+                        const fullPath = `${appName}/${file.name}`;
+
+                        const { data: signData } = await supabaseClient.storage
+                            .from(STORAGE_BUCKET)
+                            .createSignedUrl(fullPath, 3600);
+
+                        if (signData?.signedUrl) {
+                            const sizeMb = file.metadata?.size ? (file.metadata.size / (1024 * 1024)).toFixed(1) : '?';
+                            const dateStr = file.created_at ? new Date(file.created_at).toLocaleDateString() : '';
+
+                            const item = document.createElement('div');
+                            item.className = 'app-item';
+                            item.innerHTML = `
+                <div class="app-details">
+                  <div class="app-icon">
+                    <svg width="24" height="24" fill="currentColor" viewBox="0 0 24 24"><path d="M3 5.5L10.5 4.4V11.5H3V5.5ZM11.5 4.25L21 2.85V11.5H11.5V4.25ZM3 12.5H10.5V19.6L3 18.5V12.5ZM11.5 12.5H21V21.15L11.5 19.75V12.5Z"/></svg>
+                  </div>
+                  <div>
+                    <div class="app-name">${formatAppName(appName)}</div>
+                    <div class="app-meta">
+                      <span class="meta-tag">${file.name}</span>
+                      <span>${sizeMb} MB</span>
+                      <span>${dateStr}</span>
+                    </div>
+                  </div>
+                </div>
+                <a class="btn-download" href="${signData.signedUrl}" download>
+                  <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                  <span>Download</span>
+                </a>
+              `;
+                            appsContainer.appendChild(item);
+                            renderedCount++;
+                        }
+                    }
+                }
+
+                document.getElementById('fetching-loader').style.display = 'none';
+                appsContainer.style.display = 'grid';
+
+                if (renderedCount === 0) {
+                    appsContainer.innerHTML = `<div class="empty-state"><p>No Windows installers uploaded yet.</p></div>`;
+                }
+
+            } catch (err) {
+                mainContent.innerHTML = `
+          <div class="card" style="margin: 3rem auto; text-align: left;">
+            <p style="color: var(--danger); margin-bottom: 1rem; word-break: break-all;"><strong>Error:</strong> ${err.message}</p>
+            <button class="btn-download" style="width:100%;" onclick="handleSignOut()">Sign out & try again</button>
+          </div>
+        `;
+            }
+        }
+
+        function formatAppName(str) {
+            if (!str) return '';
+            return str.replace(/app$/i, ' App').replace(/^./, c => c.toUpperCase());
+        }
+
+        async function handleSignOut() {
+            if (supabaseClient) {
+                try {
+                    await supabaseClient.auth.signOut();
+                } catch (e) {
+                    console.warn("Sign-out error:", e);
+                }
+            }
+            window.location.href = window.location.origin + window.location.pathname;
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initApp);
+        } else {
+            initApp();
+        }
+    </script>
+</body>
+
+</html>
